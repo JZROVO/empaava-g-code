@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "empaava-g"
+version = "1.0.0"
+description = "Speech-driven FLAME motion correction after the EmpaAva DEEPTalk merge"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy==2.3.5", "av==16.0.1", "pocketsphinx==5.0.4", "scipy==1.16.3", "soundfile==0.13.1"]
+
+[project.scripts]
+empaava-g = "empaava_g.__main__:main"
+
+[tool.setuptools]
+packages = ["empaava_g", "empaava_g.assets"]
+
+[tool.setuptools.package-data]
+empaava_g = ["assets/statistics.npz", "assets/settings.json"]
