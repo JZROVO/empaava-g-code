@@ -1,10 +1,20 @@
-# EmpaAva G
+# EmpaAva · 嘴形控制與渲染解析度實驗
+
+本專案包含兩項 3D 虛擬人研究。[EmpaAva G](empaava_g/) 調整說話時的嘴形與下巴動作，[解析度實驗](experiments/resolution_optimization/) 則量測降低渲染解析度能節省多少時間，以及畫質會發生什麼變化。兩項研究可以分開使用。
+
+**[下載原始碼與數據](https://github.com/evilgreen/empaava-g-code/archive/refs/heads/main.zip)** · [G 版安裝與操作](操作說明.md) · [整合範例](examples/empaava_hook.py) · [G 版驗證](驗證.md) · [解析度測試結果](experiments/resolution_optimization/README.md) · [資料來源與使用範圍](SOURCES.md)
+
+## 嘴形與下巴控制
 
 EmpaAva G 是一個控制 **3D 虛擬人嘴形與下巴動作** 的 Python 模組。它根據英文語音與逐字稿調整嘴唇開合的時機和幅度。例如說 *back* 時，G 會讓雙唇在 /b/ 閉合，接著依母音 /æ/ 的時長和重音調整張口幅度。
 
 G 在 FLAME 臉部動作合併後、渲染前執行。它讀取原始動作檔（B0），保留頭部旋轉與角色形狀，將修正後的動作另存為 NPZ 檔，交給原有渲染器使用。
 
-[下載原始碼 ZIP](https://github.com/evilgreen/empaava-g-code/archive/refs/heads/main.zip) · [安裝與操作](操作說明.md) · [整合範例](examples/empaava_hook.py) · [驗證紀錄](驗證.md) · [資料來源與使用範圍](SOURCES.md)
+## 渲染解析度與畫質
+
+固定角色、攝影機與同一段 44 幀動作，測試 R100、R80、R60、R40 四種解析度。R60（330 × 482）的平均渲染時間為 **1.898 秒**，相較 R100（550 × 802）的 4.431 秒減少 **57.16%**。放大回 R100 尺寸後，平均 SSIM 為 **0.9830**，PSNR 為 **36.635 dB**。
+
+渲染時間取五次平均，包含請求與 PNG 輸出。畫質使用第一次執行的 44 組對應影格計算。這個結果只涵蓋單一角色與動作的渲染流程，無法直接推估完整對話系統的加速幅度。詳見[實驗設定與結果](experiments/resolution_optimization/README.md)。
 
 ## 資料夾導覽
 
@@ -18,10 +28,16 @@ G 在 FLAME 臉部動作合併後、渲染前執行。它讀取原始動作檔�
 | [`modules/`](modules/) | 預留給擴充模組。目前只有說明範本，新增功能時每個模組各用一個子目錄。 |
 | [`modules/_template/`](modules/_template/) | [模組說明範本](modules/_template/README.md)，供開發者填寫安裝方式、輸入輸出格式及測試步驟。 |
 | [`.github/`](.github/) | [Pull Request 範本](.github/pull_request_template.md)，用來說明修改範圍、相容性與驗證結果。 |
+| [`experiments/`](experiments/) | 獨立實驗的程式、設定說明與量測資料。 |
+| [`experiments/resolution_optimization/`](experiments/resolution_optimization/) | 解析度實驗的測試條件、四組結果與重現方式。下列路徑相對於此目錄。 |
+| [`scripts/`](experiments/resolution_optimization/scripts/) | `benchmark_resolution.py` 記錄渲染時間，`evaluate_quality.py` 比較對應影格的 SSIM 和 PSNR。 |
+| [`results/`](experiments/resolution_optimization/results/) | 分為渲染效能和畫質兩類，共四份 CSV。 |
+| [`results/rendering/`](experiments/resolution_optimization/results/rendering/) | [每次量測](experiments/resolution_optimization/results/rendering/metrics.csv)與[逐幀耗時](experiments/resolution_optimization/results/rendering/frame_times.csv)。 |
+| [`results/quality/`](experiments/resolution_optimization/results/quality/) | [畫質摘要](experiments/resolution_optimization/results/quality/quality_summary.csv)與[逐幀畫質](experiments/resolution_optimization/results/quality/quality_per_frame.csv)。 |
 
-根目錄的 [pyproject.toml](pyproject.toml) 定義套件、安裝依賴及命令列入口，[requirements.txt](requirements.txt) 列出依賴版本。提交變更前請閱讀[協作規定](CONTRIBUTING.md)。
+根目錄的 [pyproject.toml](pyproject.toml) 和 [requirements.txt](requirements.txt) 定義 G 套件與依賴版本。重跑解析度實驗需另備渲染服務及授權輸入，畫質分析另需 Pillow。提交變更前請閱讀[協作規定](CONTRIBUTING.md)。
 
-## 快速開始
+## EmpaAva G 快速開始
 
 ### 安裝與合成測試
 
@@ -52,7 +68,7 @@ python -m empaava_g --wav speech_24k.wav --text-file spoken.txt --motion flame_m
 
 請指定新的輸出檔名。G 只修改前 50 維表情係數 `expr[:, :50]` 與下巴姿態 `jaw_pose`，不會覆寫原始動作。若要輸出影片，請將新動作檔與同一份語音交給渲染器。
 
-## 控制方法
+## EmpaAva G 控制方法
 
 1. **定位發音。** 使用 [PocketSphinx](empaava_g/_align.py) 對齊語音與英文逐字稿，找出每個音素的起訖時間。
 2. **調整嘴形與銜接。** 依音素控制閉唇、圓唇與唇齒接觸，參考 [CREMA-D 的同音素統計曲線](empaava_g/_timing.py)調整嘴寬和張口幅度。[平滑相鄰影格](empaava_g/_smoothing.py)時保留必要的閉唇與停頓。

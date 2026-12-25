@@ -17,7 +17,7 @@ improve generation efficiency while maintaining visual quality.
 
 ## Results
 
-| Setting | Resolution | Generation Time | Time Reduction | Rendering FPS | SSIM | PSNR |
+| Setting | Resolution | Mean rendering time | Time reduction | Rendering FPS | SSIM | PSNR |
 |---|---|---:|---:|---:|---:|---:|
 | R100 | 550x802 | 4.431 s | 0.00% | 9.93 | 1.0000 | Reference |
 | R80 | 440x642 | 3.014 s | 31.98% | 14.61 | 0.9940 | 43.109 dB |
@@ -26,22 +26,51 @@ improve generation efficiency while maintaining visual quality.
 
 ## Conclusion
 
-Reducing rendering resolution improves avatar generation
-efficiency while maintaining visual similarity. R60 provides
-a favorable balance between rendering speed and image quality,
-reducing rendering time by 57.16% while maintaining an SSIM
-of 0.983.
+For this sequence, R60 reduced mean rendering time by 57.16%
+relative to R100, with a mean SSIM of 0.9830. R40 was faster
+but showed the largest difference from R100.
 
 ## Scope and Limitations
 
-The measured latency covers the avatar frame rendering workflow,
-including request and image output overhead, rather than the
-complete conversational pipeline.
+Each timing run covers 44 frames, including the local render requests
+and PNG output. The table averages five runs per setting after five
+warm-up frames per run. FPS is the mean of the five per-run rates.
+The timings exclude dialogue, speech synthesis and motion generation.
 
-The results are based on a single avatar and motion sequence.
+For image quality, the script uses the first run only. It resizes the
+lower-resolution PNGs to 550 × 802 using bilinear interpolation and
+compares each frame with its R100 counterpart. SSIM and PSNR are
+averages over those 44 comparisons. The results cover one avatar and
+one motion sequence.
 
 ## Contents
 
-- scripts/: Benchmark and image quality evaluation code.
-- results/: Experimental measurements.
-- videos/: Generated videos at different resolutions.
+- [scripts/](scripts/) contains the timing and image quality scripts.
+- [results/rendering/](results/rendering/) contains [20 run summaries](results/rendering/metrics.csv) and [880 frame timings](results/rendering/frame_times.csv).
+- [results/quality/](results/quality/) contains [quality summaries](results/quality/quality_summary.csv) and [132 frame comparisons](results/quality/quality_per_frame.csv).
+
+## Running the experiment
+
+The CSVs can be inspected directly. To repeat the measurements, run
+the scripts from this directory with a local GaussianAvatar renderer
+serving `/render_frame`. Set `GAUSSIAN_PORT` if the port differs from
+8792. Supply authorized inputs at `$GS_ROOT/media/306/point_cloud.ply`,
+`$RES_EXP/inputs/flame_motion.npz` and `$RES_EXP/inputs/camera.json`.
+The renderer must have access to the same paths. Use a separate
+writable directory for `RES_EXP` to keep new runs apart from the CSVs.
+
+```bash
+export GS_ROOT=/path/to/renderer
+export RES_EXP=/path/to/experiment-workdir
+python scripts/benchmark_resolution.py --repeats 5 --warmup 5
+```
+
+For quality evaluation, install NumPy, Pillow and SciPy. Set
+`FORMAL_RUN` to the timestamped results directory printed by the
+benchmark. It must contain all four `repeat_01/frames/` directories.
+The supplied evaluation script expects exactly 44 reference frames.
+
+```bash
+export FORMAL_RUN="$RES_EXP/results/<run_id>"
+python scripts/evaluate_quality.py
+```
